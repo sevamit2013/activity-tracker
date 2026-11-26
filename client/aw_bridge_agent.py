@@ -43,7 +43,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-AGENT_VERSION = "3.0.1"
+AGENT_VERSION = "3.0.2"
 OS_PLATFORM = platform.system()
 
 
@@ -123,11 +123,14 @@ AW_QT_CANDIDATES = [
 ]
 
 
+NO_WINDOW_FLAGS = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+
+
 def _run(command, timeout=10):
     try:
         kwargs = {"stderr": subprocess.DEVNULL, "timeout": timeout}
         if OS_PLATFORM == "Windows":
-            kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+            kwargs["creationflags"] = NO_WINDOW_FLAGS
         return subprocess.check_output(command, **kwargs).decode("utf-8", "replace")
     except Exception:
         return ""
@@ -905,7 +908,8 @@ def stop_aw_stack():
     try:
         if aw_process is not None:
             subprocess.call(["taskkill", "/T", "/F", "/PID", str(aw_process.pid)],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            creationflags=NO_WINDOW_FLAGS)
         # Only processes owned by this user are matched, so another session's
         # ActivityWatch is never touched.
         username = os.environ.get("USERNAME", "")
@@ -913,7 +917,8 @@ def stop_aw_stack():
             command = ["taskkill", "/F", "/IM", image]
             if username:
                 command += ["/FI", "USERNAME eq %s" % username]
-            subprocess.call(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.call(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            creationflags=NO_WINDOW_FLAGS)
         log("Stopped ActivityWatch for %s." % CURRENT_USER)
     except Exception as exc:
         log("Failed to stop ActivityWatch: %s" % exc)
@@ -1133,8 +1138,8 @@ def main():
     global has_console
     ensure_dir(USER_STORAGE_DIR)
     if not acquire_single_instance_lock():
-        # Exit code 3 tells run_service.cmd to stop its restart loop instead of
-        # respawning a duplicate every 30 seconds.
+        # Exit code 3 tells the supervisor (or run_service.cmd) to stop its
+        # restart loop instead of respawning a duplicate every 30 seconds.
         sys.exit(3)
 
     log("Bridge agent %s started on %s (%s) for user %s" % (AGENT_VERSION, HOSTNAME, OS_PLATFORM, CURRENT_USER))
@@ -1176,5 +1181,23 @@ def main():
             last_sync = time.time()
 
 
+def supervise():
+    """Windowless restart loop used by the Windows scheduled task (pythonw.exe),
+    replacing run_service.cmd so no console window appears at logon."""
+    while True:
+        try:
+            code = subprocess.call([sys.executable, os.path.abspath(__file__)],
+                                   creationflags=NO_WINDOW_FLAGS)
+        except Exception as exc:
+            log("Supervisor could not start the agent: %s" % exc)
+            code = 1
+        if code == 3:
+            return
+        time.sleep(30)
+
+
 if __name__ == "__main__":
-    main()
+    if "--supervise" in sys.argv[1:]:
+        supervise()
+    else:
+        main()

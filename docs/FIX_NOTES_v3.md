@@ -41,3 +41,6 @@ New tab **Login Sessions** (all report roles; department admins see only their d
 - Status: **Logged out**; **Interrupted (shutdown / crash)** with the end set to the last time the agent saw the session; **No logout recorded** with the end set to that user's last activity on the PC; **Signed in now**.
 - Filters for PC, user and time range. CSV / Excel export (`report_type=sessions`).
 - Available for as long as raw activity logs are retained.
+
+## Agent 3.0.2: no console window at logon
+- **A black CMD window flashed at every logon and user switch.** The scheduled task started `cmd.exe /c run_service.cmd`. The task now starts the bundled `pythonw.exe` (no console) with `aw_bridge_agent.py --supervise`, which is the same restart loop: it restarts the agent 30 s after a crash and stops when another instance already runs in the session (exit code 3). The `taskkill` calls used on a user switch now also run without a window. If `python\pythonw.exe` is missing, the deploy script falls back to `run_service.cmd`.

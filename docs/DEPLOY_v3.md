@@ -6,7 +6,7 @@
 3. ActivityWatch Tracker → Devices → **Regenerate token** (the old token appeared in source files). Copy the new token.
 
 ## 1. Windows clients
-1. Put these in `C:\AW_Setup`: `ActivityWatch\` (portable build), `python\` (a stable embeddable Python 3.12/3.13; avoid release candidates), `aw_bridge_agent.py`, `run_service.cmd`, `deploy-aw-client.ps1`. `requests` is no longer needed.
+1. Put these in `C:\AW_Setup`: `ActivityWatch\` (portable build), `python\` (a stable embeddable Python 3.12/3.13; avoid release candidates), `aw_bridge_agent.py`, `run_service.cmd`, `deploy-aw-client.ps1`. `requests` is no longer needed. `python\` must include `pythonw.exe` (the embeddable package does); the task uses it so no console window appears at logon.
 2. Open PowerShell as Administrator:
    ```powershell
    Set-ExecutionPolicy Bypass -Scope Process -Force
@@ -14,7 +14,7 @@
    .\deploy-aw-client.ps1 -NetworkSharePath "C:\AW_Setup" -ServerEndpoint "https://<server>/index.php/wp-json/activitywatch/v1/sync" -ApiToken "<token>" [-CaBundlePath "C:\AW_Setup\ca.pem"]
    Start-ScheduledTask -TaskName "ActivityWatch_Client_Service"
    ```
-3. Check: `C:\ProgramData\AWBridge\config.json` exists, and `C:\ProgramData\AWBridge\users\<user>\agent.log` shows `Bridge agent 3.0.1 started` and `Delivered N records`.
+3. Check: `C:\ProgramData\AWBridge\config.json` exists, and `C:\ProgramData\AWBridge\users\<user>\agent.log` shows `Bridge agent 3.0.2 started` and `Delivered N records`.
 4. Shared PC test: user A uses Chrome, switch user, user B uses Ulaa, switch back. B's log should say "taking ownership"; A's log should say "releasing ActivityWatch". App Usage (Today) should show Chrome under A and Ulaa under B.
 5. Mass rollout: copy `C:\AW_Setup` to a share and run the same command from a GPO startup script, PDQ, or Intune.
 

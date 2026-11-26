@@ -86,7 +86,9 @@ if ($ServerEndpoint -notmatch '^https://') {
 Write-Log "Copying ActivityWatch binaries and launcher..."
 Copy-Item -Path "$NetworkSharePath\ActivityWatch\*" -Destination $InstallDir -Recurse -Force
 Copy-Item -Path "$NetworkSharePath\aw_bridge_agent.py" -Destination "$BridgeDir\aw_bridge_agent.py" -Force
-Copy-Item -Path "$NetworkSharePath\run_service.cmd" -Destination "$BridgeDir\run_service.cmd" -Force
+if (Test-Path "$NetworkSharePath\run_service.cmd") {
+    Copy-Item -Path "$NetworkSharePath\run_service.cmd" -Destination "$BridgeDir\run_service.cmd" -Force
+}
 
 # ── 4. Copy Bundled Python Runtime ──
 if (Test-Path "$NetworkSharePath\python") {
@@ -118,10 +120,21 @@ Write-Log "Registering scheduled task..."
 $TaskName = "ActivityWatch_Client_Service"
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 
-$Action = New-ScheduledTaskAction `
-    -Execute "cmd.exe" `
-    -Argument "/c `"$BridgeDir\run_service.cmd`"" `
-    -WorkingDirectory $BridgeDir
+# pythonw.exe has no console, so users see no window at logon or user switch.
+# The agent's --supervise mode is the restart loop that run_service.cmd used to be.
+$Pythonw = "$BridgeDir\python\pythonw.exe"
+if (Test-Path $Pythonw) {
+    $Action = New-ScheduledTaskAction `
+        -Execute $Pythonw `
+        -Argument "`"$BridgeDir\aw_bridge_agent.py`" --supervise" `
+        -WorkingDirectory $BridgeDir
+} else {
+    Write-Log "WARNING: $Pythonw not found; falling back to run_service.cmd (a console window will flash at logon)."
+    $Action = New-ScheduledTaskAction `
+        -Execute "cmd.exe" `
+        -Argument "/c `"$BridgeDir\run_service.cmd`"" `
+        -WorkingDirectory $BridgeDir
+}
 
 # Trigger A: Full Interactive Logon
 $TriggerLogon = New-ScheduledTaskTrigger -AtLogOn
